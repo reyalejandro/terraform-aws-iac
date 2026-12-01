@@ -59,7 +59,7 @@ flowchart LR
 | `terraform test` con `mock_provider` | Reglas del módulo de almacenamiento (privado, versionado, cifrado, nombre válido) sin crear nada |
 | TFLint con el plugin de AWS | Errores que `validate` no ve (tipos de instancia inexistentes, argumentos obsoletos) |
 | Checkov | Malas prácticas de seguridad; corta el pipeline, con excepciones documentadas |
-| Plan en el PR | El revisor ve qué cambiaría en dev y en prod. Es informativo: corre contra un Moto efímero y se descarta |
+| Plan en el PR | El revisor ve qué cambiaría en dev y en prod (ejemplo real: los dos comentarios del [PR #1](https://github.com/reyalejandro/terraform-aws-iac/pull/1)). Es informativo: corre contra un Moto efímero y se descarta |
 | Plan guardado y apply de ese archivo | En `main` se genera un plan nuevo en `plan.bin` y se aplica ese mismo archivo, sin volver a planificar en el medio. No es el plan revisado en el PR: con una cuenta real, el plan del PR se guardaría como artefacto y se aplicaría tras una aprobación (ver «Qué mejoraría») |
 | Apply dirigido al bucket | Sólo contra Moto: repone las etiquetas que el emulador ignora al crear el bucket (ver «Qué salió mal») |
 | [Prueba de humo](scripts/prueba-humo.sh) | Por API, no por el estado: VPC y bucket etiquetados, bucket privado y versionado, instancia sin IP pública y con IMDSv2; y que el archivo de estado quedó en el bucket remoto |
