@@ -1,0 +1,12 @@
+# El estado nunca va al repo: vive en el bucket remoto
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+plan.bin
+plan.txt
+.ami.env
+*.tfvars.json
+override.tf
+override.tf.json

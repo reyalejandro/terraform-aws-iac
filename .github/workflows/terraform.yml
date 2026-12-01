@@ -1,0 +1,153 @@
+# Pipeline de infraestructura: calidad y seguridad en cada cambio, plan de dev y prod en cada pull request
+# (como comentario), y en main un ciclo completo contra Moto: apply, prueba de humo, sin cambios pendientes y destroy.
+name: Terraform
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_VERSION: "1.17.2"
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ENDPOINT_URL: http://localhost:5000
+  # Moto acepta cualquier credencial; con AWS real, OIDC (ver README), nunca claves fijas.
+  AWS_ACCESS_KEY_ID: emulador
+  AWS_SECRET_ACCESS_KEY: emulador
+  TF_VAR_emulador: "true"
+
+jobs:
+  calidad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Formato
+        run: terraform fmt -check -recursive -diff
+      - name: Validar entornos
+        run: |
+          for env in envs/*/; do
+            terraform -chdir="$env" init -backend=false -input=false
+            terraform -chdir="$env" validate
+          done
+      - name: Pruebas de módulos (proveedor simulado)
+        run: |
+          terraform -chdir=modules/almacenamiento init -backend=false -input=false
+          terraform -chdir=modules/almacenamiento test
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+      - name: TFLint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # para bajar el plugin de AWS sin límite de pedidos
+        run: |
+          tflint --init
+          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+  seguridad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Checkov
+        uses: bridgecrewio/checkov-action@99bb2caf247dfd9f03cf984373bc6043d4e32ebf # v12.1347.0
+        with:
+          directory: .
+          config_file: .checkov.yaml
+          quiet: true
+
+  plan:
+    if: github.event_name == 'pull_request'
+    needs: [calidad, seguridad]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # sólo este job comenta el plan
+    strategy:
+      matrix:
+        entorno: [dev, prod]
+    services:
+      moto:
+        image: motoserver/moto:5.2.6
+        ports: ["5000:5000"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - run: bash scripts/preparar-emulador.sh
+      - name: Plan
+        run: |
+          terraform -chdir=envs/${{ matrix.entorno }} init -input=false \
+            -backend-config=../../emulador.s3.tfbackend -backend-config="key=${{ matrix.entorno }}/terraform.tfstate"
+          terraform -chdir=envs/${{ matrix.entorno }} plan -input=false -no-color -out=plan.bin
+          terraform -chdir=envs/${{ matrix.entorno }} show -no-color plan.bin > plan.txt
+      - name: Comentar el plan en el pull request
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ENTORNO: ${{ matrix.entorno }}
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('plan.txt', 'utf8');
+            const resumen = (plan.match(/Plan: .*/) || ['Sin cambios'])[0];
+            const cuerpo = `### Plan de \`${process.env.ENTORNO}\`\n**${resumen}**\n\n<details><summary>Ver el plan</summary>\n\n\`\`\`hcl\n${plan.slice(-60000)}\n\`\`\`\n</details>`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body: cuerpo });
+
+  ciclo-completo:
+    if: github.event_name != 'pull_request'
+    needs: [calidad, seguridad]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: dev # en un proyecto real, con aprobación requerida antes del apply
+    services:
+      moto:
+        image: motoserver/moto:5.2.6
+        ports: ["5000:5000"]
+    defaults:
+      run:
+        working-directory: envs/dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - run: bash ../../scripts/preparar-emulador.sh
+      - name: Init con estado remoto y bloqueo
+        run: terraform init -input=false -backend-config=../../emulador.s3.tfbackend -backend-config="key=dev/terraform.tfstate"
+      - name: Plan y apply del mismo plan revisado
+        run: |
+          terraform plan -input=false -out=plan.bin
+          terraform apply -input=false plan.bin
+      - name: Prueba de humo contra la API
+        working-directory: .
+        run: bash scripts/prueba-humo.sh envs/dev
+      - name: Sin cambios pendientes (idempotencia)
+        run: terraform plan -input=false -detailed-exitcode
+      - name: El estado quedó en el bucket remoto
+        run: aws s3 ls s3://tfstate-portfolio/dev/
+      - name: Destroy
+        if: always()
+        run: terraform destroy -input=false -auto-approve

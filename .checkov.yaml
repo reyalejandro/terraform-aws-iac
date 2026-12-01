@@ -1,0 +1,10 @@
+# Checkov corta el pipeline ante cualquier hallazgo, salvo estos, salteados a propósito y con su motivo.
+# Cada excepción es una decisión documentada (ver docs/decisiones.md), no un «para que pase».
+framework:
+  - terraform
+skip-check:
+  - CKV_AWS_144 # Replicación entre regiones del bucket: costo doble; las versiones cubren borrados accidentales.
+  - CKV_AWS_145 # Cifrado con KMS propio: AES256 administrado alcanza para este alcance y no suma costo por llamada.
+  - CKV_AWS_18  # Logs de acceso del bucket: requieren otro bucket de logs; queda en «qué mejoraría».
+  - CKV2_AWS_62 # Notificaciones de eventos del bucket: no hay consumidor de eventos en este alcance.
+  - CKV2_AWS_11 # Flow logs de la VPC: suman costo de CloudWatch; queda en «qué mejoraría».
