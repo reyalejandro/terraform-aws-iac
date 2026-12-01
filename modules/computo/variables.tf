@@ -35,6 +35,12 @@ variable "puerto" {
   default     = 8080
 }
 
+variable "monitoreo_detallado" {
+  description = "Métricas de CloudWatch cada 1 minuto. Moto no implementa MonitorInstances: se apaga sólo contra el emulador."
+  type        = bool
+  default     = true
+}
+
 variable "bucket_arn" {
   description = "ARN del bucket al que el servidor puede leer y escribir."
   type        = string

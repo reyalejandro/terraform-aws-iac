@@ -21,6 +21,9 @@ module "computo" {
   ami_id         = var.ami_id
   tipo_instancia = var.tipo_instancia
   bucket_arn     = module.almacenamiento.bucket_arn
+
+  # Moto no implementa el monitoreo detallado de EC2; en AWS real queda activado
+  monitoreo_detallado = !var.emulador
 }
 
 locals {
