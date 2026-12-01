@@ -67,6 +67,7 @@ resource "aws_iam_instance_profile" "app" {
 }
 
 resource "aws_instance" "app" {
+  #checkov:skip=CKV_AWS_126:Monitoreo detallado activado por defecto (var.monitoreo_detallado); sólo se apaga contra Moto, que no implementa MonitorInstances
   ami                    = var.ami_id
   instance_type          = var.tipo_instancia
   subnet_id              = var.subnet_id
