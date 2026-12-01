@@ -22,5 +22,5 @@ Registro breve de las decisiones que no son obvias mirando el código.
 
 ## 4. Excepciones de Checkov documentadas
 
-**Decisión.** Checkov corta el pipeline con cualquier hallazgo, salvo cinco reglas salteadas con su motivo en `.checkov.yaml`.
-**Por qué.** Las cinco suman costo o complejidad que no corresponde a este alcance (replicación entre regiones, KMS propio, logs de acceso, flow logs y notificaciones). Saltearlas en silencio o poner `soft_fail` haría que el control no controle nada.
+**Decisión.** Checkov corta el pipeline con cualquier hallazgo, salvo ocho reglas salteadas con su motivo: cinco en `.checkov.yaml` y tres en línea, junto al recurso.
+**Por qué.** Las cinco del archivo suman costo o complejidad que no corresponde a este alcance (replicación entre regiones, KMS propio, logs de acceso, flow logs y notificaciones). Las tres en línea son falsos positivos o una limitación del emulador: CKV_AWS_21 y CKV_AWS_19 buscan versionado y cifrado dentro de `aws_s3_bucket`, pero desde el proveedor 4 viven en recursos separados (y `terraform test` y la prueba de humo los comprueban); CKV_AWS_126 marca el monitoreo detallado, que está activado por defecto y sólo se apaga contra Moto. Saltearlas en silencio o poner `soft_fail` haría que el control no controle nada.

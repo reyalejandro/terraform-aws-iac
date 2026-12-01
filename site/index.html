@@ -49,7 +49,7 @@
 <main>
 <section id="home">
   <h1>AWS infrastructure in Terraform, built and destroyed on every push</h1>
-  <p class="lead">A two-zone network, a private app server and an S3 bucket, written as reusable modules with dev and prod environments. On every push to <code>main</code> the pipeline creates the whole stack against Moto (an open-source AWS emulator), checks it through the AWS API, confirms a second plan has no changes, and destroys it. No cloud account and no cost.</p>
+  <p class="lead">A two-zone network, a private app server and an S3 bucket, written as reusable modules with dev and prod environments. On every push to <code>main</code> the pipeline runs the same one command as the quick start, <code>make todo</code>: it creates the whole stack against Moto (an open-source AWS emulator), checks it through the AWS API, confirms a second plan has no changes, and destroys it. No cloud account and no cost.</p>
 
   <div class="card">
     <div id="run"><span class="dot" id="dot"></span><span id="runtext">Latest pipeline run on main: loading…</span></div>
@@ -59,17 +59,15 @@
   <h3>The pipeline, stage by stage</h3>
   <div class="card">
     <svg viewBox="0 0 900 230" role="img" aria-label="Pipeline: quality and security checks, then apply against Moto, smoke test, no-drift plan and destroy">
-      <path class="flow" d="M150 60 H190 M150 170 H170 V60 H190 M340 60 H380 M520 60 H560 M700 60 H740 M810 85 V140 H700"/>
+      <path class="flow" d="M150 60 H190 M150 170 H170 V60 H190 M340 60 H380 M520 60 H560 M700 60 H740 M810 85 V140 H520"/>
       <rect class="box" x="10" y="35" width="140" height="50" rx="8"/><text x="80" y="58" text-anchor="middle">quality</text><text class="small" x="80" y="75" text-anchor="middle">fmt · validate · test · TFLint</text>
       <rect class="box" x="10" y="145" width="140" height="50" rx="8"/><text x="80" y="168" text-anchor="middle">security</text><text class="small" x="80" y="185" text-anchor="middle">Checkov</text>
-      <rect class="stage s1" x="190" y="35" width="150" height="50" rx="8"/><text x="265" y="58" text-anchor="middle">plan + apply</text><text class="small" x="265" y="75" text-anchor="middle">the saved plan, on Moto</text>
+      <rect class="stage s1" x="190" y="35" width="150" height="50" rx="8"/><text x="265" y="58" text-anchor="middle">plan + apply</text><text class="small" x="265" y="75" text-anchor="middle">plan file, then apply it</text>
       <rect class="stage s2" x="380" y="35" width="140" height="50" rx="8"/><text x="450" y="58" text-anchor="middle">tag bucket</text><text class="small" x="450" y="75" text-anchor="middle">Moto workaround</text>
-      <rect class="stage s3" x="560" y="35" width="140" height="50" rx="8"/><text x="630" y="58" text-anchor="middle">smoke test</text><text class="small" x="630" y="75" text-anchor="middle">checks via AWS API</text>
+      <rect class="stage s3" x="560" y="35" width="140" height="50" rx="8"/><text x="630" y="58" text-anchor="middle">smoke test</text><text class="small" x="630" y="75" text-anchor="middle">AWS API + state in S3</text>
       <rect class="stage s4" x="740" y="35" width="140" height="50" rx="8"/><text x="810" y="58" text-anchor="middle">no drift</text><text class="small" x="810" y="75" text-anchor="middle">plan -detailed-exitcode</text>
-      <rect class="stage s5" x="560" y="115" width="140" height="50" rx="8"/><text x="630" y="138" text-anchor="middle">state in S3</text><text class="small" x="630" y="155" text-anchor="middle">native lock file</text>
-      <rect class="stage s6" x="380" y="115" width="140" height="50" rx="8"/><text x="450" y="138" text-anchor="middle">destroy</text><text class="small" x="450" y="155" text-anchor="middle">always runs</text>
-      <path class="flow" d="M560 140 H520"/>
-      <text class="small" x="190" y="215">On pull requests the plan for dev and prod is posted as a comment instead.</text>
+      <rect class="stage s6" x="380" y="115" width="140" height="50" rx="8"/><text x="450" y="138" text-anchor="middle">destroy</text><text class="small" x="450" y="155" text-anchor="middle">runs even on failure</text>
+      <text class="small" x="10" y="215">On main, CI runs exactly <tspan font-family="monospace">make todo</tspan>. On pull requests it only plans dev and prod (against a throwaway emulator) and posts the plan as a comment.</text>
     </svg>
   </div>
 
@@ -111,17 +109,26 @@
     <tr><td>Terraform 1.17</td><td>Infrastructure-as-code tool by HashiCorp</td><td>Declares the network, compute and storage; plans, applies and destroys them</td><td>Reproducible, reviewable infrastructure instead of console clicks</td></tr>
     <tr><td>AWS provider 6.x</td><td>Terraform plugin that talks to the AWS APIs</td><td>Creates VPC, EC2, IAM and S3 resources, adds default tags</td><td>One provider, one place for region and tagging rules</td></tr>
     <tr><td><code>terraform test</code></td><td>Terraform's built-in test framework</td><td>Unit-tests the storage module with <code>mock_provider</code> (private, versioned, encrypted, valid name)</td><td>Fast feedback without creating anything or needing credentials</td></tr>
-    <tr><td>Moto 5.2.6</td><td>Open-source AWS emulator</td><td>Runs as a service container in CI and in Docker Compose locally</td><td>Full apply/destroy cycle with no account and no cost</td></tr>
-    <tr><td>TFLint + AWS ruleset</td><td>Terraform linter</td><td>Catches invalid instance types, deprecated arguments, unused declarations</td><td>Finds errors <code>validate</code> cannot see</td></tr>
-    <tr><td>Checkov</td><td>Static security scanner for IaC</td><td>Fails the pipeline on any finding except five documented skips</td><td>Security problems are caught before merge (shift-left)</td></tr>
-    <tr><td>GitHub Actions</td><td>CI/CD service of GitHub</td><td>Runs quality, security, PR plan comments and the full cycle; actions pinned by SHA</td><td>Every change is verified the same way, automatically</td></tr>
+    <tr><td>Moto 5.2.6</td><td>Open-source AWS emulator</td><td>Started by Docker Compose in <code>make todo</code> (locally and on main), and as a service container in the pull-request plan job</td><td>Full apply/destroy cycle with no account and no cost</td></tr>
+    <tr><td>Provider lock file</td><td><code>.terraform.lock.hcl</code>, Terraform's dependency lock</td><td>Pins the AWS provider to 6.74.0 with checksums for Linux, macOS and Windows; CI inits with <code>-lockfile=readonly</code></td><td>Same provider build everywhere; a tampered download fails</td></tr>
+    <tr><td>TFLint 0.66.0 + AWS ruleset 0.50.0</td><td>Terraform linter</td><td>Catches invalid instance types, deprecated arguments, unused declarations</td><td>Finds errors <code>validate</code> cannot see</td></tr>
+    <tr><td>Checkov</td><td>Static security scanner for IaC</td><td>Fails the pipeline on any finding except eight documented skips (five in <code>.checkov.yaml</code>, three inline next to the resource)</td><td>Security problems are caught before merge (shift-left)</td></tr>
+    <tr><td>GitHub Actions</td><td>CI/CD service of GitHub</td><td>Runs quality, security, PR plan comments and <code>make todo</code>; actions pinned by SHA</td><td>Every change is verified the same way, automatically</td></tr>
+    <tr><td>hashicorp/setup-terraform</td><td>Official action that installs Terraform</td><td>Installs Terraform 1.17.2 in every job, without the output wrapper</td><td>The same Terraform version in every run</td></tr>
+    <tr><td>terraform-linters/setup-tflint</td><td>Action that installs TFLint</td><td>Installs TFLint v0.66.0 (pinned, not "latest")</td><td>Lint results do not change with a new release</td></tr>
+    <tr><td>bridgecrewio/checkov-action</td><td>Action that runs Checkov</td><td>Scans the repo with <code>.checkov.yaml</code> in the security job</td><td>The security gate, without installing Python tools by hand</td></tr>
+    <tr><td>actions/checkout</td><td>Official action that clones the repo</td><td>First step of every job, with <code>persist-credentials: false</code></td><td>Code in the runner without leaving the token in <code>.git</code></td></tr>
+    <tr><td>GitHub Environments</td><td>Named deployment targets with optional protection rules</td><td><code>dev</code> on the full-cycle job and <code>github-pages</code> on the page deploy</td><td>Where a required approval before apply would go in a real project</td></tr>
     <tr><td>actions/github-script</td><td>Action that runs JavaScript against the GitHub API</td><td>Posts the dev and prod plan as a pull request comment</td><td>Reviewers see exactly what will change</td></tr>
     <tr><td>AWS CLI</td><td>Command-line client for AWS</td><td>Prepares the state bucket and runs the smoke test against the API</td><td>Verifies real resources, not Terraform's own state</td></tr>
-    <tr><td>Docker Compose</td><td>Tool to run containers from a YAML file</td><td>Starts Moto on <code>127.0.0.1:5000</code> for local runs</td><td>One command to get the emulator</td></tr>
-    <tr><td>Make</td><td>Task runner</td><td><code>make todo</code> = emulator, init, plan, apply, smoke test, destroy</td><td>One entry point for the whole cycle</td></tr>
+    <tr><td>Docker Engine</td><td>Container runtime</td><td>Runs the Moto container (needed by Compose)</td><td>The emulator runs the same on any machine</td></tr>
+    <tr><td>Docker Compose</td><td>Tool to run containers from a YAML file</td><td>Starts Moto on <code>127.0.0.1:5000</code> and stops it in <code>make destroy</code></td><td>One command to get the emulator</td></tr>
+    <tr><td>Make</td><td>Task runner</td><td><code>make todo</code> = emulator, init, plan, apply, smoke test, no-drift plan, destroy (destroy also on failure)</td><td>One entry point for the whole cycle, the same locally and in CI</td></tr>
     <tr><td>Bash</td><td>Unix shell</td><td>Emulator setup and smoke-test scripts</td><td>Small, portable glue</td></tr>
+    <tr><td>curl</td><td>Command-line HTTP client</td><td>Waits until Moto answers on <code>/moto-api/</code> before using it</td><td>No race between starting the container and the first API call</td></tr>
     <tr><td>Mermaid</td><td>Diagrams as text</td><td>Architecture and pipeline diagrams in the README</td><td>Diagrams versioned with the code</td></tr>
-    <tr><td>GitHub Pages</td><td>Static hosting from a repository</td><td>Serves this page, deployed by <code>pages.yml</code></td><td>Free public documentation</td></tr>
+    <tr><td>GitHub Pages</td><td>Static hosting from a repository</td><td>Serves this page, deployed by <code>pages.yml</code> with <code>actions/configure-pages</code>, <code>actions/upload-pages-artifact</code> and <code>actions/deploy-pages</code></td><td>Free public documentation</td></tr>
+    <tr><td>GitHub REST API</td><td>Public HTTP API of GitHub</td><td>This page reads the latest Terraform run on main from it (no token)</td><td>The status shown here is the real one, not a screenshot</td></tr>
   </table></div>
 
   <h3>Methodologies and practices</h3>
@@ -132,19 +139,19 @@
     <tr><td>Environment isolation</td><td>One directory and one state key per environment instead of workspaces, so a forgotten <code>workspace select</code> cannot hit prod.</td></tr>
     <tr><td>Shift-left / DevSecOps</td><td>Checkov and TFLint block the merge; every skip has a written reason.</td></tr>
     <tr><td>Test pyramid</td><td>Unit tests with a mocked provider, then a full integration cycle against an emulator, then an API smoke test.</td></tr>
-    <tr><td>Plan review (pull-request workflow)</td><td>The plan for dev and prod is posted on every PR; on main the saved plan file is the one applied.</td></tr>
+    <tr><td>Plan review (pull-request workflow)</td><td>Every PR gets the dev and prod plan as a comment. It is informational: it runs against a throwaway emulator, and on main a new plan is saved to a file and that exact file is applied, with no review in between. With a real account, the reviewed plan would be stored as an artifact and applied after an approval.</td></tr>
     <tr><td>Idempotency / drift detection</td><td><code>plan -detailed-exitcode</code> after apply must report no changes.</td></tr>
     <tr><td>Least privilege and security by default</td><td>Private instance, IMDSv2, encrypted disk and bucket, HTTPS-only policy, closed default security group, minimal CI permissions.</td></tr>
     <tr><td>Ephemeral environments</td><td>The stack is created and destroyed on every run; <code>destroy</code> runs even if an earlier step fails.</td></tr>
     <tr><td>Architecture Decision Records</td><td><code>docs/decisiones.md</code> records why Moto, native locking and directories per environment.</td></tr>
-    <tr><td>Supply-chain pinning</td><td>Third-party actions pinned by commit SHA; the Moto image pinned by version.</td></tr>
+    <tr><td>Supply-chain pinning</td><td>Actions pinned by commit SHA; Terraform, TFLint, the TFLint AWS ruleset and the Moto image pinned by version; the AWS provider pinned with checksums in the committed lock file.</td></tr>
   </table></div>
 
   <h3>Run it</h3>
-  <p>Requirements: Docker, Terraform 1.10+, the AWS CLI and Make.</p>
+  <p>Requirements: Docker with Compose, Terraform 1.10+, the AWS CLI, curl and Make. This is the same command CI runs on every push to main.</p>
   <pre>git clone https://github.com/reyalejandro/terraform-aws-iac
 cd terraform-aws-iac
-make todo   # start Moto, apply dev, smoke test, destroy</pre>
+make todo   # start Moto, apply dev, smoke test, no-drift plan, destroy</pre>
   <p>No AWS account is needed. For a real account, change the backend file and set <code>emulador = false</code>; CI credentials would come from OIDC, never static keys.</p>
   <p>Source, README and decision log: <a href="https://github.com/reyalejandro/terraform-aws-iac">github.com/reyalejandro/terraform-aws-iac</a>.</p>
 </section>

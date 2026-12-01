@@ -1,5 +1,6 @@
 # Pipeline de infraestructura: calidad y seguridad en cada cambio, plan de dev y prod en cada pull request
-# (como comentario), y en main un ciclo completo contra Moto: apply, prueba de humo, sin cambios pendientes y destroy.
+# (como comentario, informativo), y en main el «make todo» del README contra Moto: apply, prueba de humo,
+# sin cambios pendientes y destroy.
 name: Terraform
 
 on:
@@ -42,14 +43,16 @@ jobs:
       - name: Validar entornos
         run: |
           for env in envs/*/; do
-            terraform -chdir="$env" init -backend=false -input=false
+            terraform -chdir="$env" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$env" validate
           done
       - name: Pruebas de módulos (proveedor simulado)
         run: |
-          terraform -chdir=modules/almacenamiento init -backend=false -input=false
+          terraform -chdir=modules/almacenamiento init -backend=false -input=false -lockfile=readonly
           terraform -chdir=modules/almacenamiento test
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
       - name: TFLint
         env:
           GITHUB_TOKEN: ${{ github.token }} # para bajar el plugin de AWS sin límite de pedidos
@@ -97,7 +100,7 @@ jobs:
       - run: bash scripts/preparar-emulador.sh
       - name: Plan
         run: |
-          terraform -chdir=envs/${{ matrix.entorno }} init -input=false \
+          terraform -chdir=envs/${{ matrix.entorno }} init -input=false -lockfile=readonly \
             -backend-config=../../emulador.s3.tfbackend -backend-config="key=${{ matrix.entorno }}/terraform.tfstate"
           terraform -chdir=envs/${{ matrix.entorno }} plan -input=false -no-color -out=plan.bin
           terraform -chdir=envs/${{ matrix.entorno }} show -no-color plan.bin > plan.txt
@@ -119,13 +122,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: dev # en un proyecto real, con aprobación requerida antes del apply
-    services:
-      moto:
-        image: motoserver/moto:5.2.6
-        ports: ["5000:5000"]
-    defaults:
-      run:
-        working-directory: envs/dev
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,24 +130,10 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
-      - run: bash ../../scripts/preparar-emulador.sh
-      - name: Init con estado remoto y bloqueo
-        run: terraform init -input=false -backend-config=../../emulador.s3.tfbackend -backend-config="key=dev/terraform.tfstate"
-      - name: Plan y apply del mismo plan revisado
-        run: |
-          terraform plan -input=false -out=plan.bin
-          terraform apply -input=false plan.bin
-      - name: Etiquetas del bucket (limitación de Moto)
-        # El proveedor manda las etiquetas dentro de CreateBucket y Moto 5.2.6 las ignora; este apply dirigido
-        # las vuelve a poner con PutBucketTagging. En AWS real no hace falta (ver README, «Qué salió mal»).
-        run: terraform apply -input=false -auto-approve -target=module.almacenamiento.aws_s3_bucket.this
-      - name: Prueba de humo contra la API
-        working-directory: .
-        run: bash scripts/prueba-humo.sh envs/dev
-      - name: Sin cambios pendientes (idempotencia)
-        run: terraform plan -input=false -detailed-exitcode
-      - name: El estado quedó en el bucket remoto
-        run: aws s3 ls s3://tfstate-portfolio/dev/
-      - name: Destroy
+      # El mismo comando del «Inicio rápido» del README: Moto con Docker Compose, init con estado remoto y bloqueo,
+      # plan guardado y apply de ese archivo, prueba de humo por API, plan -detailed-exitcode (sin cambios) y destroy.
+      - name: make todo
+        run: make todo
+      - name: Moto quedó apagado
         if: always()
-        run: terraform destroy -input=false -auto-approve
+        run: test -z "$(docker compose ps -q)"
