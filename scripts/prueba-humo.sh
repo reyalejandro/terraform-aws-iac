@@ -9,6 +9,7 @@ falla() { echo "FALLA: $*" >&2; exit 1; }
 
 [ "$(aws ec2 describe-vpcs --vpc-ids "$vpc" --query 'Vpcs[0].Tags[?Key==`GestionadoPor`].Value' --output text)" = terraform ] \
   || falla "la VPC no tiene la etiqueta GestionadoPor=terraform"
+[ "$(aws s3api get-bucket-tagging --bucket "$bucket" --query 'TagSet[?Key==`GestionadoPor`].Value' --output text)" = terraform ]   || falla "el bucket no tiene la etiqueta GestionadoPor=terraform"
 [ "$(aws s3api get-bucket-versioning --bucket "$bucket" --query Status --output text)" = Enabled ] \
   || falla "el bucket no tiene versionado"
 [ "$(aws s3api get-public-access-block --bucket "$bucket" --query 'PublicAccessBlockConfiguration.RestrictPublicBuckets' --output text)" = True ] \
@@ -18,4 +19,4 @@ falla() { echo "FALLA: $*" >&2; exit 1; }
 [ "$(aws ec2 describe-instances --instance-ids "$instancia" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)" = None ] \
   || falla "la instancia tiene IP pública"
 
-echo "Prueba de humo OK: VPC etiquetada, bucket privado y versionado, instancia sin IP pública y con IMDSv2."
+echo "Prueba de humo OK: VPC y bucket etiquetados, bucket privado y versionado, instancia sin IP pública y con IMDSv2."

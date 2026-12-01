@@ -22,6 +22,8 @@ plan: init
 
 apply: plan
 	$(TF) apply plan.bin
+	# Moto ignora las etiquetas que el proveedor manda en CreateBucket: se reponen con un apply dirigido
+	. ./.ami.env && $(TF) apply -auto-approve -target=module.almacenamiento.aws_s3_bucket.this
 
 humo:
 	bash scripts/prueba-humo.sh envs/$(ENTORNO)

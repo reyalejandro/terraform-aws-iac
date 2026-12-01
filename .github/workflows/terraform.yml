@@ -141,6 +141,10 @@ jobs:
         run: |
           terraform plan -input=false -out=plan.bin
           terraform apply -input=false plan.bin
+      - name: Etiquetas del bucket (limitación de Moto)
+        # El proveedor manda las etiquetas dentro de CreateBucket y Moto 5.2.6 las ignora; este apply dirigido
+        # las vuelve a poner con PutBucketTagging. En AWS real no hace falta (ver README, «Qué salió mal»).
+        run: terraform apply -input=false -auto-approve -target=module.almacenamiento.aws_s3_bucket.this
       - name: Prueba de humo contra la API
         working-directory: .
         run: bash scripts/prueba-humo.sh envs/dev
