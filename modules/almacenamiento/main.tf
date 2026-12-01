@@ -2,6 +2,10 @@
 # sólo por HTTPS y con limpieza de versiones viejas para no pagar de más.
 
 resource "aws_s3_bucket" "this" {
+  # Falsos positivos de Checkov: el versionado y el cifrado se configuran en recursos separados (abajo), la forma
+  # vigente desde el proveedor AWS 4; los comprueban tests/almacenamiento.tftest.hcl y scripts/prueba-humo.sh.
+  #checkov:skip=CKV_AWS_21:Versionado en aws_s3_bucket_versioning
+  #checkov:skip=CKV_AWS_19:Cifrado en aws_s3_bucket_server_side_encryption_configuration
   bucket        = var.nombre_bucket
   force_destroy = var.forzar_borrado
   tags          = var.tags
