@@ -38,8 +38,8 @@ humo: ## Comprueba por API lo creado y que el estado quedó en el bucket remoto
 sin-cambios: ## Idempotencia: un segundo plan no tiene que proponer cambios (sale con 2 si los hay)
 	$(CON_AMI) $(TF) plan -input=false -detailed-exitcode
 
-destroy:
-	$(CON_AMI) $(TF) destroy -input=false -auto-approve
+destroy: ## Apaga Moto aunque terraform destroy falle (por ejemplo, si make todo falló antes del init)
+	($(CON_AMI) $(TF) destroy -input=false -auto-approve) || { docker compose down; exit 1; }
 	docker compose down
 
 lint: ## Formato, validate de los dos entornos y TFLint (lo mismo que corre el CI)

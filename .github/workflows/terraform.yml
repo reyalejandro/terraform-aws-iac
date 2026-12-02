@@ -109,6 +109,11 @@ jobs:
         run: python3 -m http.server 5000 --bind 127.0.0.1 >/dev/null 2>&1 &
       # El mismo comando del «Inicio rápido» del README: Moto con Docker Compose, init con estado remoto y bloqueo,
       # plan guardado y apply de ese archivo, prueba de humo por API, plan -detailed-exitcode (sin cambios) y destroy.
+      - name: destroy apaga Moto aunque terraform falle antes del init
+        run: |
+          docker compose up -d
+          make destroy ENTORNO=noexiste && exit 1
+          test -z "$(docker compose ps -q)"
       - name: make todo
         run: |
           set -o pipefail
@@ -121,12 +126,12 @@ jobs:
         env:
           RESULTADO: ${{ job.status }}
         run: |
-          sed -i 's/\x1b\[[0-9;]*m//g' make-todo.log
+          # Sin colores ni fechas u horas de la corrida (create_date del plan, columna de fecha de aws s3 ls)
+          sed -i -E 's/\x1b\[[0-9;]*m//g; s/20[2-9][0-9]-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})?)?//g' make-todo.log
           {
             echo "Result: $RESULTADO"
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "Commit: $GITHUB_SHA"
-            echo "Date (UTC): $(date -u '+%Y-%m-%d %H:%M')"
             echo
             echo "Key lines (plan, apply, smoke test, no-drift plan, destroy):"
             grep -E '^(Plan: |Apply complete|Prueba de humo OK|No changes\.|Destroy complete)' make-todo.log || echo "(none: the run failed before them)"
@@ -134,10 +139,12 @@ jobs:
             echo "----- full output of make todo -----"
             cat make-todo.log
           } > site/evidencia.txt
+          if grep -nE '20[2-9][0-9]-[0-9]{2}-[0-9]{2}' site/evidencia.txt; then echo "evidencia.txt tiene fechas"; exit 1; fi
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: always() && github.ref == 'refs/heads/main'
         with:
           path: site
+          name: github-pages-${{ github.run_attempt }} # al relanzar la corrida no choca con el artefacto del intento anterior
 
   pagina:
     # Publica site/ con la evidencia de la corrida de arriba, también si falló (la página muestra el resultado real)
@@ -154,3 +161,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

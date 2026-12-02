@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Terraform AWS IaC</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%239d8cff'/%3E%3C/svg%3E">
 <meta name="description" content="Modular Terraform for AWS, tested end to end on every change against Moto, an open-source AWS emulator.">
 <style>
   :root { --bg:#0f1419; --card:#161d26; --fg:#e6edf3; --muted:#9aa7b4; --line:#2b3644; --accent:#9d8cff; --ok:#3fb950; --warn:#d29922; }
@@ -57,7 +58,7 @@
   <div class="card">
     <p id="run"><span class="dot" id="dot"></span><span id="runtext">Loading the evidence of the latest run…</span></p>
     <p>This page is published by that same pipeline run: the text below is the output of <code>make todo</code> (plan, apply, smoke test, no-drift plan, destroy), not a screenshot.</p>
-    <pre id="evidencia" class="scroll" tabindex="0" aria-label="Output of make todo in the latest run">Loading…</pre>
+    <pre id="evidencia" class="scroll" lang="es" tabindex="0" aria-label="Output of make todo in the latest run">Loading…</pre>
   </div>
 
   <h2>The pipeline, stage by stage</h2>
@@ -167,9 +168,6 @@ make todo   # start Moto, apply dev, smoke test, no-drift plan, destroy</pre>
   fetch('evidencia.txt', { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
     .then(function (txt) {
-      // No dates or times of the run on the page
-      txt = txt.split('\n').filter(function (l) { return l.indexOf('Date (UTC)') !== 0; }).join('\n')
-        .replace(/\b20[2-9]\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?(?: UTC)?)?/g, '');
       var lines = txt.split('\n');
       var result = (lines[0] || '').replace('Result: ', '');
       document.getElementById('dot').className = 'dot ' + result;
