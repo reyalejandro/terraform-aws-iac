@@ -18,7 +18,11 @@ falla() { echo "FALLA: $*" >&2; exit 1; }
   || falla "la instancia no exige IMDSv2"
 [ "$(aws ec2 describe-instances --instance-ids "$instancia" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)" = None ] \
   || falla "la instancia tiene IP pública"
-[ "$(aws ec2 describe-vpc-endpoints --filters "Name=vpc-id,Values=$vpc" --query 'VpcEndpoints[0].VpcEndpointType' --output text)" = Gateway ] \
-  || falla "las subredes privadas no tienen el endpoint de S3"
+subred=$(aws ec2 describe-instances --instance-ids "$instancia" --query 'Reservations[0].Instances[0].SubnetId' --output text)
+tabla=$(aws ec2 describe-route-tables --filters "Name=association.subnet-id,Values=$subred" --query 'RouteTables[0].RouteTableId' --output text)
+tablas_s3=$(aws ec2 describe-vpc-endpoints --filters "Name=vpc-id,Values=$vpc" \
+  --query "VpcEndpoints[?VpcEndpointType=='Gateway' && ends_with(ServiceName, '.s3')].RouteTableIds[]" --output text)
+grep -qw -- "$tabla" <<<"$tablas_s3" \
+  || falla "la tabla de rutas de la subred privada ($tabla) no tiene el endpoint de S3"
 
 echo "Prueba de humo OK: VPC y bucket etiquetados, bucket privado y versionado, instancia sin IP pública y con IMDSv2, endpoint de S3 para las subredes privadas."

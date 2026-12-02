@@ -2,7 +2,7 @@
 
 Guía para reconstruir el repo desde una carpeta vacía y entender por qué cada archivo existe y en qué orden conviene crearlo. Los comandos y las salidas esperadas son los reales: salen del `Makefile`, de los scripts y de los logs del CI (la [página](https://reyalejandro.github.io/terraform-aws-iac/) publica la salida completa de la última corrida de `make todo`).
 
-Sobre el orden: el primer commit trajo los tres módulos, los dos entornos, los scripts y el CI juntos; los commits siguientes son arreglos (están en `git log` y en «Errores que aparecieron en el camino», al final). El orden de abajo es el lógico para rearmarlo: cada paso se apoya en el anterior y se puede probar antes de seguir.
+Sobre el orden: el primer commit trajo los tres módulos, los dos entornos, los scripts y el CI juntos; los commits siguientes son arreglos (están en `git log` y en [«Qué salió mal y cómo lo resolví» del README](../README.md#qué-salió-mal-y-cómo-lo-resolví)). El orden de abajo es el lógico para rearmarlo: cada paso se apoya en el anterior y se puede probar antes de seguir.
 
 ## 0. Requisitos
 
@@ -71,7 +71,7 @@ Va después de red y almacenamiento porque recibe sus salidas: `vpc_id`, la subr
 
 - Grupo de seguridad: entra el puerto de la app sólo desde el CIDR de la VPC; sale sólo HTTPS.
 - Rol de IAM que sólo puede listar su bucket y leer y escribir sus objetos, con su perfil de instancia.
-- Instancia EC2 en la subred privada: sin IP pública, IMDSv2 obligatorio (`http_tokens = "required"`), disco raíz cifrado y `monitoring = var.monitoreo_detallado` (activado por defecto; ver el error 3).
+- Instancia EC2 en la subred privada: sin IP pública, IMDSv2 obligatorio (`http_tokens = "required"`), disco raíz cifrado y `monitoring = var.monitoreo_detallado` (activado por defecto; ver [«El apply quedaba reintentando la instancia EC2»](../README.md#qué-salió-mal-y-cómo-lo-resolví)).
 
 ## 6. Entornos `dev` y `prod`
 
@@ -96,7 +96,7 @@ Archivos: `docker-compose.yml`, `emulador.s3.tfbackend`, `scripts/preparar-emula
 
 - `docker-compose.yml`: Moto 5.2.6 fijado por digest, publicado sólo en `127.0.0.1:${MOTO_PUERTO:-5001}`. No el 5000, que en macOS ocupa AirPlay.
 - `emulador.s3.tfbackend`: bucket `tfstate-portfolio`, región, `use_path_style`, `use_lockfile = true` (bloqueo nativo en el mismo bucket, sin DynamoDB) y los `skip_*`. El endpoint no está acá: llega por `AWS_ENDPOINT_URL`.
-- `scripts/preparar-emulador.sh`: comprueba la versión de la AWS CLI, espera con curl a que Moto responda en `/moto-api/`, crea el bucket del estado con versionado y elige una AMI del emulador. Por stdout imprime **sólo** `export TF_VAR_ami_id=...`; los mensajes van a stderr (ver el error 4).
+- `scripts/preparar-emulador.sh`: comprueba la versión de la AWS CLI, espera con curl a que Moto responda en `/moto-api/`, crea el bucket del estado con versionado y elige una AMI del emulador. Por stdout imprime **sólo** `export TF_VAR_ami_id=...`; los mensajes van a stderr (ver [«El “inicio rápido” estaba roto y el CI no lo veía»](../README.md#qué-salió-mal-y-cómo-lo-resolví)).
 
 ## 9. El Makefile
 
@@ -109,7 +109,7 @@ Exporta en un solo lugar todo lo del emulador: `MOTO_PUERTO` (5001), `AWS_ENDPOI
 | `make emulador` | `docker compose up -d` y el script del paso 8, que escribe `.ami.env` | `Estado remoto listo (s3://tfstate-portfolio) · AMI del emulador: ami-...` |
 | `make init` | `init -lockfile=readonly -reconfigure` con el backend parcial y la clave `dev/terraform.tfstate` | `Successfully configured the backend "s3"!` y `Terraform has been successfully initialized!` |
 | `make plan` | Guarda el plan en `plan.bin` y una copia legible en `plan.txt` | `Plan: 28 to add, 0 to change, 0 to destroy.` |
-| `make apply` | Aplica `plan.bin` y después un apply dirigido al bucket (ver el error 5) | `Apply complete! Resources: 28 added, 0 changed, 0 destroyed.` y luego `Plan: 0 to add, 1 to change, 0 to destroy.` / `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.`, con los avisos normales de `-target` («Resource targeting is in effect») |
+| `make apply` | Aplica `plan.bin` y después un apply dirigido al bucket (ver [«El plan de idempotencia mostraba cambios en el bucket»](../README.md#qué-salió-mal-y-cómo-lo-resolví)) | `Apply complete! Resources: 28 added, 0 changed, 0 destroyed.` y luego `Plan: 0 to add, 1 to change, 0 to destroy.` / `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.`, con los avisos normales de `-target` («Resource targeting is in effect») |
 
 `ENTORNO=prod make plan` hace lo mismo con prod.
 
@@ -117,7 +117,7 @@ Exporta en un solo lugar todo lo del emulador: `MOTO_PUERTO` (5001), `AWS_ENDPOI
 
 Archivo: `scripts/prueba-humo.sh`.
 
-Lee los `outputs` del entorno y pregunta a la API (no al estado de Terraform): VPC y bucket con la etiqueta `GestionadoPor=terraform`, bucket versionado y con el acceso público bloqueado, instancia con IMDSv2 y sin IP pública, endpoint gateway de S3 en la VPC. Corta en el primer `FALLA:`.
+Lee los `outputs` del entorno y pregunta a la API (no al estado de Terraform): VPC y bucket con la etiqueta `GestionadoPor=terraform`, bucket versionado y con el acceso público bloqueado, instancia con IMDSv2 y sin IP pública, endpoint gateway de S3 asociado a la tabla de rutas de la subred privada de la instancia. Corta en el primer `FALLA:`.
 
 ```bash
 make humo
@@ -140,7 +140,7 @@ Salida esperada: `Prueba de humo OK: VPC y bucket etiquetados, bucket privado y 
 Archivos: `.tflint.hcl`, `.checkov.yaml`, y los `#checkov:skip` junto al recurso.
 
 - `.tflint.hcl`: reglas recomendadas de Terraform y el plugin de AWS 0.50.0 (tipos de instancia inexistentes, argumentos obsoletos, declaraciones sin usar).
-- `.checkov.yaml`: cinco excepciones con su motivo (replicación entre regiones, KMS propio, logs de acceso, notificaciones del bucket y flow logs de la VPC). Las otras tres van en línea: CKV_AWS_19 y CKV_AWS_21 en el bucket (error 2) y CKV_AWS_126 en la instancia (error 3).
+- `.checkov.yaml`: cinco excepciones con su motivo (replicación entre regiones, KMS propio, logs de acceso, notificaciones del bucket y flow logs de la VPC). Las otras tres van en línea: CKV_AWS_19 y CKV_AWS_21 en el bucket (ver [«Checkov marcaba el bucket sin versionado ni cifrado»](../README.md#qué-salió-mal-y-cómo-lo-resolví)) y CKV_AWS_126 en la instancia (ver [«El apply quedaba reintentando la instancia EC2»](../README.md#qué-salió-mal-y-cómo-lo-resolví)).
 
 ```bash
 make lint   # fmt -check, init -backend=false + validate de los dos entornos, tflint --recursive
@@ -183,7 +183,3 @@ Al principio la página tenía su propio workflow (`pages.yml`); después se uni
 ## 15. Documentación
 
 `README.md` (qué resuelve, inicio rápido, arquitectura, pipeline, herramientas, qué salió mal y qué mejoraría) y [`docs/decisiones.md`](decisiones.md) (Moto en vez de LocalStack, bloqueo nativo, directorios por entorno, excepciones de Checkov).
-
-## Errores que aparecieron en el camino
-
-Están en un solo lugar: [«Qué salió mal y cómo lo resolví» del README](../README.md#qué-salió-mal-y-cómo-lo-resolví).

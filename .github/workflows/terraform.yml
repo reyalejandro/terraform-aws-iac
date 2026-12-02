@@ -111,8 +111,11 @@ jobs:
       # plan guardado y apply de ese archivo, prueba de humo por API, plan -detailed-exitcode (sin cambios) y destroy.
       - name: destroy apaga Moto aunque terraform falle antes del init
         run: |
+          set -o pipefail
           docker compose up -d
-          make destroy ENTORNO=noexiste && exit 1
+          : > .ami.env # vacío, como lo deja make emulador si preparar-emulador.sh falla
+          make destroy ENTORNO=noexiste 2>&1 | tee destroy.log && exit 1
+          grep -q 'chdir envs/noexiste' destroy.log # falló terraform, no el . ./.ami.env
           test -z "$(docker compose ps -q)"
       - name: make todo
         run: |

@@ -143,7 +143,7 @@
     <tr><td>Infrastructure as Code</td><td>Everything is declared in <code>.tf</code> files; nothing is created by hand.</td></tr>
     <tr><td>Modular design (DRY)</td><td>Three modules reused by both environments; environments differ only in <code>terraform.tfvars</code>.</td></tr>
     <tr><td>Environment isolation</td><td>One directory and one state key per environment instead of workspaces, so a forgotten <code>workspace select</code> cannot hit prod.</td></tr>
-    <tr><td>Shift-left / DevSecOps</td><td>Checkov and TFLint block the merge; every skip has a written reason.</td></tr>
+    <tr><td>Shift-left / DevSecOps</td><td>Checkov and TFLint fail CI on the pull request; every skip has a written reason.</td></tr>
     <tr><td>Test pyramid</td><td>Unit tests with a mocked provider, then a full integration cycle against an emulator, then an API smoke test.</td></tr>
     <tr><td>Plan review (pull-request workflow)</td><td>Every PR gets the dev and prod plan as a comment (real example: <a href="https://github.com/reyalejandro/terraform-aws-iac/pull/1">PR #1</a>). It is informational: it runs against a throwaway emulator, and on main a new plan is saved to a file and that exact file is applied, with no review in between. With a real account, the reviewed plan would be stored as an artifact and applied after an approval.</td></tr>
     <tr><td>Idempotency / drift detection</td><td><code>plan -detailed-exitcode</code> after apply must report no changes.</td></tr>

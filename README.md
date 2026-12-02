@@ -65,7 +65,7 @@ flowchart LR
 | Plan en el PR | El revisor ve qué cambiaría en dev y en prod (ejemplo real: los dos comentarios del [PR #1](https://github.com/reyalejandro/terraform-aws-iac/pull/1)). Es informativo: corre contra un Moto efímero y se descarta |
 | Plan guardado y apply de ese archivo | En `main` se genera un plan nuevo en `plan.bin` y se aplica ese mismo archivo, sin volver a planificar en el medio. No es el plan revisado en el PR: con una cuenta real, el plan del PR se guardaría como artefacto y se aplicaría tras una aprobación (ver «Qué mejoraría») |
 | Apply dirigido al bucket | Sólo contra Moto: repone las etiquetas que el emulador ignora al crear el bucket (ver «Qué salió mal») |
-| [Prueba de humo](scripts/prueba-humo.sh) | Por API, no por el estado: VPC y bucket etiquetados, bucket privado y versionado, instancia sin IP pública y con IMDSv2, endpoint de S3 en la VPC; y que el archivo de estado quedó en el bucket remoto |
+| [Prueba de humo](scripts/prueba-humo.sh) | Por API, no por el estado: VPC y bucket etiquetados, bucket privado y versionado, instancia sin IP pública y con IMDSv2, endpoint de S3 asociado a la tabla de rutas privada; y que el archivo de estado quedó en el bucket remoto |
 | `plan -detailed-exitcode` | Idempotencia: después del apply no queda nada por cambiar |
 | `destroy` | El entorno se puede borrar entero, sin restos; después el CI comprueba que el contenedor de Moto quedó apagado |
 | Página con la evidencia | El último job publica la [página](https://reyalejandro.github.io/terraform-aws-iac/) junto con `evidencia.txt`: resultado, enlace a la corrida y la salida completa de `make todo` de esa misma corrida (también si falló) |
@@ -84,7 +84,7 @@ envs/
 emulador.s3.tfbackend   backend apuntando a Moto (configuración parcial)
 scripts/                preparar el emulador y prueba de humo
 .terraform.lock.hcl     en envs/dev, envs/prod y modules/almacenamiento: proveedor AWS 6.74.0 con sus checksums
-docs/decisiones.md      por qué Moto, por qué bloqueo nativo, por qué directorios y no workspaces
+docs/decisiones.md      por qué Moto, por qué bloqueo nativo, por qué directorios y no workspaces, excepciones de Checkov
 docs/paso-a-paso.md     cómo se arma el proyecto de 0 a 100
 site/index.html         página en inglés; lee evidencia.txt, que escribe el CI
 .github/workflows/terraform.yml   el pipeline: calidad, seguridad, plan en PR, make todo y página
@@ -92,7 +92,7 @@ site/index.html         página en inglés; lee evidencia.txt, que escribe el CI
 
 ## Paso a paso
 
-Para reconstruir el proyecto desde cero (requisitos, orden de los archivos, comandos con su salida esperada, CI, página y errores del camino): [docs/paso-a-paso.md](docs/paso-a-paso.md). Resumen de lo que hace `make todo`:
+Para reconstruir el proyecto desde cero (requisitos, orden de los archivos, comandos con su salida esperada, CI y página): [docs/paso-a-paso.md](docs/paso-a-paso.md). Resumen de lo que hace `make todo`:
 
 1. `make emulador`: levanta Moto con Docker Compose (sólo en `127.0.0.1:5001`; el Makefile exporta `AWS_ENDPOINT_URL`, que usan el proveedor, el backend y la AWS CLI); `scripts/preparar-emulador.sh` comprueba que la AWS CLI sea 2.13 o superior, espera con curl a que responda, crea el bucket del estado con versionado, elige una AMI del emulador y escribe en `.ami.env` una sola línea, `export TF_VAR_ami_id=...` (los mensajes van a stderr).
 2. `make init`: `terraform init -lockfile=readonly` con el backend S3 parcial (`emulador.s3.tfbackend`) y la clave `dev/terraform.tfstate`.
@@ -136,13 +136,13 @@ Otros comandos: `make lint` (formato, `validate` de los dos entornos y TFLint) y
 | Infraestructura como código | Todo está en archivos `.tf`; nada se crea a mano |
 | Diseño modular (DRY) | Tres módulos que usan los dos entornos; los entornos sólo cambian `terraform.tfvars` |
 | Aislamiento de entornos | Un directorio y una clave de estado por entorno, no workspaces (ver [decisiones](docs/decisiones.md)) |
-| Shift-left / DevSecOps | Checkov y TFLint bloquean el merge; cada excepción tiene su motivo escrito |
+| Shift-left / DevSecOps | Checkov y TFLint fallan el CI en el PR; cada excepción tiene su motivo escrito |
 | Pirámide de pruebas | Unidad con proveedor simulado, integración completa contra el emulador y prueba de humo por API |
 | Revisión del plan en el pull request | Cada PR recibe como comentario el plan de dev y de prod. Es informativo: corre contra un Moto efímero; en `main` se genera otro plan y se aplica ese archivo sin revisión en el medio |
 | Idempotencia y detección de drift | `plan -detailed-exitcode` después del apply tiene que dar sin cambios |
 | Mínimo privilegio y seguro por defecto | Instancia privada, IMDSv2, discos y bucket cifrados, sólo HTTPS, grupo por defecto cerrado, permisos mínimos en el CI |
 | Entornos efímeros | Se crea y se destruye en cada corrida; `destroy` corre aunque falle un paso anterior |
-| Registro de decisiones (ADR) | [docs/decisiones.md](docs/decisiones.md) explica Moto, bloqueo nativo y directorios por entorno |
+| Registro de decisiones (ADR) | [docs/decisiones.md](docs/decisiones.md) explica Moto, bloqueo nativo, directorios por entorno y excepciones de Checkov |
 | Fijación de la cadena de suministro | Acciones fijadas por SHA de commit; Terraform, TFLint y las reglas de AWS de TFLint por versión; la imagen de Moto por digest; el proveedor AWS por el archivo de bloqueo con checksums |
 
 ## En AWS real
