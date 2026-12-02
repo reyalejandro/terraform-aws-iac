@@ -1,6 +1,7 @@
 # Pipeline de infraestructura: calidad y seguridad en cada cambio, plan de dev y prod en cada pull request
 # (como comentario, informativo), y en main el «make todo» del README contra Moto: apply, prueba de humo,
-# sin cambios pendientes y destroy.
+# sin cambios pendientes y destroy. Después publica la página con la evidencia de esa misma corrida.
+# La configuración del emulador (puerto, endpoint, región, credenciales) vive sólo en el Makefile.
 name: Terraform
 
 on:
@@ -14,17 +15,12 @@ permissions:
 
 concurrency:
   group: terraform-${{ github.ref }}
-  cancel-in-progress: true
+  # En los PR un push nuevo cancela el plan anterior; en main nunca se corta un apply a la mitad
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   TF_IN_AUTOMATION: "true"
   TF_VERSION: "1.17.2"
-  AWS_DEFAULT_REGION: us-east-1
-  AWS_ENDPOINT_URL: http://localhost:5000
-  # Moto acepta cualquier credencial; con AWS real, OIDC (ver README), nunca claves fijas.
-  AWS_ACCESS_KEY_ID: emulador
-  AWS_SECRET_ACCESS_KEY: emulador
-  TF_VAR_emulador: "true"
 
 jobs:
   calidad:
@@ -38,27 +34,13 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
-      - name: Formato
-        run: terraform fmt -check -recursive -diff
-      - name: Validar entornos
-        run: |
-          for env in envs/*/; do
-            terraform -chdir="$env" init -backend=false -input=false -lockfile=readonly
-            terraform -chdir="$env" validate
-          done
-      - name: Pruebas de módulos (proveedor simulado)
-        run: |
-          terraform -chdir=modules/almacenamiento init -backend=false -input=false -lockfile=readonly
-          terraform -chdir=modules/almacenamiento test
       - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
           tflint_version: v0.66.0
-      - name: TFLint
+      - name: make lint test (formato, validate, TFLint y terraform test)
         env:
-          GITHUB_TOKEN: ${{ github.token }} # para bajar el plugin de AWS sin límite de pedidos
-        run: |
-          tflint --init
-          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          GITHUB_TOKEN: ${{ github.token }} # para que tflint --init baje el plugin de AWS sin límite de pedidos
+        run: make lint test
 
   seguridad:
     runs-on: ubuntu-24.04
@@ -68,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Checkov
-        uses: bridgecrewio/checkov-action@99bb2caf247dfd9f03cf984373bc6043d4e32ebf # v12.1347.0
+        uses: bridgecrewio/checkov-action@3f0caf0c3aa9f56ade6b49f6e60b63aaeafb75a3 # v12.3141.0
         with:
           directory: .
           config_file: .checkov.yaml
@@ -85,10 +67,8 @@ jobs:
     strategy:
       matrix:
         entorno: [dev, prod]
-    services:
-      moto:
-        image: motoserver/moto:5.2.6
-        ports: ["5000:5000"]
+    env:
+      ENTORNO: ${{ matrix.entorno }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,21 +77,16 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
-      - run: bash scripts/preparar-emulador.sh
-      - name: Plan
-        run: |
-          terraform -chdir=envs/${{ matrix.entorno }} init -input=false -lockfile=readonly \
-            -backend-config=../../emulador.s3.tfbackend -backend-config="key=${{ matrix.entorno }}/terraform.tfstate"
-          terraform -chdir=envs/${{ matrix.entorno }} plan -input=false -no-color -out=plan.bin
-          terraform -chdir=envs/${{ matrix.entorno }} show -no-color plan.bin > plan.txt
+      - name: make plan (Moto efímero)
+        run: make plan
       - name: Comentar el plan en el pull request
+        # En un PR desde un fork el token es de sólo lectura: el plan queda en el log y no se comenta
+        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          ENTORNO: ${{ matrix.entorno }}
         with:
           script: |
             const fs = require('fs');
-            const plan = fs.readFileSync('plan.txt', 'utf8');
+            const plan = fs.readFileSync(`envs/${process.env.ENTORNO}/plan.txt`, 'utf8');
             const resumen = (plan.match(/Plan: .*/) || ['Sin cambios'])[0];
             const cuerpo = `### Plan de \`${process.env.ENTORNO}\`\n**${resumen}**\n\n<details><summary>Ver el plan</summary>\n\n\`\`\`hcl\n${plan.slice(-60000)}\n\`\`\`\n</details>`;
             await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body: cuerpo });
@@ -130,10 +105,52 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
+      - name: Ocupar el puerto 5000, como AirPlay en macOS
+        run: python3 -m http.server 5000 --bind 127.0.0.1 >/dev/null 2>&1 &
       # El mismo comando del «Inicio rápido» del README: Moto con Docker Compose, init con estado remoto y bloqueo,
       # plan guardado y apply de ese archivo, prueba de humo por API, plan -detailed-exitcode (sin cambios) y destroy.
       - name: make todo
-        run: make todo
+        run: |
+          set -o pipefail
+          make todo 2>&1 | tee make-todo.log
       - name: Moto quedó apagado
         if: always()
         run: test -z "$(docker compose ps -q)"
+      - name: Evidencia de esta corrida para la página
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          RESULTADO: ${{ job.status }}
+        run: |
+          sed -i 's/\x1b\[[0-9;]*m//g' make-todo.log
+          {
+            echo "Result: $RESULTADO"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Commit: $GITHUB_SHA"
+            echo "Date (UTC): $(date -u '+%Y-%m-%d %H:%M')"
+            echo
+            echo "Key lines (plan, apply, smoke test, no-drift plan, destroy):"
+            grep -E '^(Plan: |Apply complete|Prueba de humo OK|No changes\.|Destroy complete)' make-todo.log || echo "(none: the run failed before them)"
+            echo
+            echo "----- full output of make todo -----"
+            cat make-todo.log
+          } > site/evidencia.txt
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: always() && github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  pagina:
+    # Publica site/ con la evidencia de la corrida de arriba, también si falló (la página muestra el resultado real)
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.ciclo-completo.result != 'skipped' }}
+    needs: ciclo-completo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Deja listo Moto para Terraform: espera a que responda, crea el bucket del estado remoto con versionado
 # y elige una AMI de las que trae el emulador. Por stdout sale SÓLO «export TF_VAR_ami_id=...» (make lo guarda
-# en .ami.env y lo carga con «.»); los mensajes van a stderr. En GitHub Actions también lo agrega a GITHUB_ENV.
+# en .ami.env y lo carga con «.»); los mensajes van a stderr. Lo llama «make emulador», que exporta el endpoint.
 set -euo pipefail
-: "${AWS_ENDPOINT_URL:=http://localhost:5000}"
-export AWS_ENDPOINT_URL AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
-export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-emulador}" AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-emulador}"
+: "${AWS_ENDPOINT_URL:?falta AWS_ENDPOINT_URL: usá make emulador}"
+
+# Antes de la 2.13 la AWS CLI ignora AWS_ENDPOINT_URL y estos comandos irían a AWS real.
+IFS=./ read -r _ mayor menor _ <<<"$(aws --version 2>&1)"
+[ $((mayor * 1000 + menor)) -ge 2013 ] || { echo "Hace falta la AWS CLI 2.13 o superior (hay $(aws --version 2>&1))" >&2; exit 1; }
 
 for i in $(seq 1 30); do
   curl -fsS -o /dev/null "${AWS_ENDPOINT_URL}/moto-api/" && break
@@ -18,5 +20,4 @@ aws s3api put-bucket-versioning --bucket tfstate-portfolio --versioning-configur
 
 ami=$(aws ec2 describe-images --query 'Images[0].ImageId' --output text)
 echo "Estado remoto listo (s3://tfstate-portfolio) · AMI del emulador: ${ami}" >&2
-[ -n "${GITHUB_ENV:-}" ] && echo "TF_VAR_ami_id=${ami}" >> "$GITHUB_ENV"
 echo "export TF_VAR_ami_id=${ami}"

@@ -1,6 +1,6 @@
-# Moto: emulador de AWS de código abierto. Escucha sólo en localhost.
+# Moto: emulador de AWS de código abierto. Escucha sólo en localhost, en MOTO_PUERTO (lo fija el Makefile; 5001 por defecto).
 services:
   moto:
-    image: motoserver/moto:5.2.6
+    image: motoserver/moto:5.2.6@sha256:344e076f31ad1f5ff1ec4492f741e7d42911d1c7a1ef9b1590f56c340b968513
     ports:
-      - "127.0.0.1:5000:5000"
+      - "127.0.0.1:${MOTO_PUERTO:-5001}:5000"

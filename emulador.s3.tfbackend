@@ -1,8 +1,8 @@
 # Estado remoto contra Moto (emulador de AWS). La clave (dev o prod) se pasa aparte con -backend-config="key=...".
+# El endpoint de Moto llega por AWS_ENDPOINT_URL (lo exporta el Makefile), así el puerto se define en un solo lugar.
 # En AWS real sería un archivo igual con el bucket de estado de la cuenta y sin los endpoints ni los skip_*.
 bucket                      = "tfstate-portfolio"
 region                      = "us-east-1"
-endpoints                   = { s3 = "http://localhost:5000" }
 use_path_style              = true
 use_lockfile                = true # bloqueo nativo de S3: dos apply a la vez no pueden pisar el estado
 skip_credentials_validation = true
