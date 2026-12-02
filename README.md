@@ -164,7 +164,7 @@ El job de `apply` llevaría un *environment* de GitHub con aprobación obligator
 
 ## Qué salió mal y cómo lo resolví
 
-- **LocalStack dejó de ser libre en marzo de 2026** (pide cuenta y token). Lo cambié por Moto, que es de código abierto: ver [decisiones](docs/decisiones.md).
+- **LocalStack dejó de ser libre** (hoy pide cuenta y token). Lo cambié por Moto, que es de código abierto: ver [decisiones](docs/decisiones.md).
 - **Checkov marcaba el bucket sin versionado ni cifrado**, aunque los tiene: busca esos bloques dentro de `aws_s3_bucket` y desde el proveedor 4 van en recursos separados. Los salteé sólo en ese recurso y con el motivo, porque `terraform test` y la prueba de humo ya los comprueban.
 - **El apply quedaba reintentando la instancia EC2**: Moto 5.2.6 no implementa `MonitorInstances` (monitoreo detallado). Lo hice configurable con `monitoreo_detallado`, activado por defecto y apagado sólo cuando `emulador = true`; Checkov (CKV_AWS_126) lo saltea en ese recurso con el motivo.
 - **El «inicio rápido» estaba roto y el CI no lo veía.** `preparar-emulador.sh` imprimía un mensaje con paréntesis en stdout, `make` lo guardaba en `.ami.env` junto con el `export` y el `. ./.ami.env` de plan, apply y destroy fallaba con un error de sintaxis. El CI no corría el Makefile, así que no lo detectó. Ahora el mensaje va a stderr y el job del ciclo completo corre literalmente `make todo`.

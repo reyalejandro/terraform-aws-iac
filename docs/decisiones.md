@@ -2,11 +2,11 @@
 
 Registro breve de las decisiones que no son obvias mirando el código.
 
-## 1. Moto en lugar de LocalStack (diciembre de 2026)
+## 1. Moto en lugar de LocalStack
 
 **Contexto.** Quería probar el ciclo completo (apply, comprobación y destroy) en cada cambio sin una cuenta de AWS ni costo.
 **Decisión.** Moto, el emulador de AWS de código abierto, levantado con Docker Compose (`make emulador`), igual en local y en GitHub Actions.
-**Por qué.** Desde marzo de 2026 la imagen de LocalStack exige una cuenta y un token incluso para lo que antes era la edición Community. Moto corre sin registro y cubre lo que usa este proyecto: VPC, EC2, IAM, S3 y STS.
+**Por qué.** Hoy la imagen de LocalStack exige una cuenta y un token incluso para lo que antes era la edición Community. Moto corre sin registro y cubre lo que usa este proyecto: VPC, EC2, IAM, S3 y STS.
 **Costo.** Moto no reproduce todo el comportamiento de AWS (por ejemplo, no hace cumplir de verdad las políticas de IAM). Por eso la prueba de humo comprueba la configuración que se pidió, no la seguridad efectiva.
 
 ## 2. Estado remoto en S3 con bloqueo nativo

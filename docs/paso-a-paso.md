@@ -186,10 +186,4 @@ Al principio la página tenía su propio workflow (`pages.yml`); después se uni
 
 ## Errores que aparecieron en el camino
 
-Tomados de «Qué salió mal y cómo lo resolví» del README, con el paso donde pegan:
-
-1. **LocalStack dejó de ser libre** (pide cuenta y token). Paso 8: se usa Moto, que es de código abierto.
-2. **Checkov marcaba el bucket sin versionado ni cifrado**, aunque los tiene: los busca dentro de `aws_s3_bucket` y desde el proveedor 4 van en recursos separados. Paso 12: CKV_AWS_19 y CKV_AWS_21 salteados sólo en ese recurso, con el motivo; `terraform test` y la prueba de humo los comprueban.
-3. **El apply quedaba reintentando la instancia EC2**: Moto 5.2.6 no implementa `MonitorInstances`. Pasos 5 y 6: `monitoreo_detallado` activado por defecto y apagado sólo con `emulador = true`; CKV_AWS_126 salteado en ese recurso con el motivo.
-4. **El inicio rápido estaba roto y el CI no lo veía**: el script imprimía un mensaje en stdout, `make` lo guardaba en `.ami.env` junto con el `export` y cargarlo fallaba con un error de sintaxis; el CI no usaba el Makefile. Pasos 8 y 13: los mensajes van a stderr y el CI corre literalmente `make todo`.
-5. **El plan de idempotencia mostraba cambios en el bucket**: el proveedor 6.x manda las etiquetas dentro de `CreateBucket` y Moto las ignora. Pasos 9 y 10: contra el emulador, un `apply -target` al bucket las repone y la prueba de humo comprueba la etiqueta. En AWS real ese paso no hace falta.
+Están en un solo lugar: [«Qué salió mal y cómo lo resolví» del README](../README.md#qué-salió-mal-y-cómo-lo-resolví).
