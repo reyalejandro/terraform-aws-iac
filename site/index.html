@@ -167,11 +167,14 @@ make todo   # start Moto, apply dev, smoke test, no-drift plan, destroy</pre>
   fetch('evidencia.txt', { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
     .then(function (txt) {
+      // No dates or times of the run on the page
+      txt = txt.split('\n').filter(function (l) { return l.indexOf('Date (UTC)') !== 0; }).join('\n')
+        .replace(/\b20[2-9]\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?(?: UTC)?)?/g, '');
       var lines = txt.split('\n');
       var result = (lines[0] || '').replace('Result: ', '');
       document.getElementById('dot').className = 'dot ' + result;
       var t = document.getElementById('runtext');
-      t.textContent = lines.slice(0, 4).join(' · ') + ' · ';
+      t.textContent = lines.slice(0, 3).join(' · ') + ' · ';
       var url = (lines[1] || '').replace('Run: ', '');
       if (url.indexOf('https://github.com/reyalejandro/terraform-aws-iac/actions/runs/') === 0) {
         var a = document.createElement('a'); a.href = url; a.textContent = 'see the full logs'; t.appendChild(a);
