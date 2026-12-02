@@ -85,11 +85,14 @@ emulador.s3.tfbackend   backend apuntando a Moto (configuración parcial)
 scripts/                preparar el emulador y prueba de humo
 .terraform.lock.hcl     en envs/dev, envs/prod y modules/almacenamiento: proveedor AWS 6.74.0 con sus checksums
 docs/decisiones.md      por qué Moto, por qué bloqueo nativo, por qué directorios y no workspaces
+docs/paso-a-paso.md     cómo se arma el proyecto de 0 a 100
 site/index.html         página en inglés; lee evidencia.txt, que escribe el CI
 .github/workflows/terraform.yml   el pipeline: calidad, seguridad, plan en PR, make todo y página
 ```
 
 ## Paso a paso
+
+Para reconstruir el proyecto desde cero (requisitos, orden de los archivos, comandos con su salida esperada, CI, página y errores del camino): [docs/paso-a-paso.md](docs/paso-a-paso.md). Resumen de lo que hace `make todo`:
 
 1. `make emulador`: levanta Moto con Docker Compose (sólo en `127.0.0.1:5001`; el Makefile exporta `AWS_ENDPOINT_URL`, que usan el proveedor, el backend y la AWS CLI); `scripts/preparar-emulador.sh` comprueba que la AWS CLI sea 2.13 o superior, espera con curl a que responda, crea el bucket del estado con versionado, elige una AMI del emulador y escribe en `.ami.env` una sola línea, `export TF_VAR_ami_id=...` (los mensajes van a stderr).
 2. `make init`: `terraform init -lockfile=readonly` con el backend S3 parcial (`emulador.s3.tfbackend`) y la clave `dev/terraform.tfstate`.
