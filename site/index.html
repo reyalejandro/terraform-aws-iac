@@ -32,7 +32,7 @@
   @keyframes dash { to { stroke-dashoffset:-12; } }
   @keyframes pulse { 0%,100% { fill:var(--card); } 6%,14% { fill:color-mix(in srgb, var(--accent) 35%, var(--card)); } }
   @media (prefers-reduced-motion: reduce) { svg .flow, svg .stage { animation:none; } }
-  #run { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0; }
+  #run { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0; overflow-wrap:anywhere; }
   .dot { width:12px; height:12px; border-radius:50%; background:var(--muted); }
   .dot.success { background:var(--ok); } .dot.failure { background:#f85149; }
   #evidencia { max-height:420px; }
@@ -55,6 +55,8 @@
 /* GitHub's own button (Primer, dark) with the mark-github icon, for the repository link in the top bar */
 nav a.gh-boton{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid rgba(240,246,252,.1);border-radius:6px;background:#21262d;color:#f0f6fc;font:500 14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;text-decoration:none;vertical-align:middle;transition:background-color .2s cubic-bezier(.3,0,.5,1),border-color .2s cubic-bezier(.3,0,.5,1)}
 nav a.gh-boton{flex:none;width:auto;min-width:0;max-width:none}
+/* 44 px touch target for every nav link (WCAG 2.5.5) */
+nav a{display:inline-flex;align-items:center;min-height:44px}
 nav a.gh-boton span{display:inline;flex:none;width:auto;margin:0;padding:0;color:inherit;font:inherit}
 nav a.gh-boton:hover{background:#30363d;border-color:#8b949e;color:#f0f6fc;text-decoration:none}
 nav a.gh-boton:active{background:#282e33}
@@ -173,7 +175,7 @@ nav a.gh-boton svg path{fill:currentColor!important;stroke:none!important;stroke
 
   <h3>Run it</h3>
   <p>Requirements: Docker with Compose, Terraform 1.10+, the AWS CLI 2.13+, curl and Make. This is the same command CI runs on every push to main.</p>
-  <pre>git clone https://github.com/reyalejandro/terraform-aws-iac
+  <pre class="scroll" tabindex="0" aria-label="Commands to run the project locally">git clone https://github.com/reyalejandro/terraform-aws-iac
 cd terraform-aws-iac
 make todo   # start Moto, apply dev, smoke test, no-drift plan, destroy</pre>
   <p>No AWS account is needed. For a real account, change the backend file and set <code>emulador = false</code>; CI credentials would come from OIDC, never static keys.</p>
@@ -190,7 +192,8 @@ make todo   # start Moto, apply dev, smoke test, no-drift plan, destroy</pre>
       var result = (lines[0] || '').replace('Result: ', '');
       document.getElementById('dot').className = 'dot ' + result;
       var t = document.getElementById('runtext');
-      t.textContent = lines.slice(0, 3).join(' · ') + ' · ';
+      // The run URL goes only in the link below, never as raw text (it does not wrap at 320 px).
+      t.textContent = [lines[0], lines[2]].filter(Boolean).join(' · ') + ' · ';
       var url = (lines[1] || '').replace('Run: ', '');
       if (url.indexOf('https://github.com/reyalejandro/terraform-aws-iac/actions/runs/') === 0) {
         var a = document.createElement('a'); a.href = url; a.textContent = 'see the full logs'; t.appendChild(a);
